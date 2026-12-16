@@ -1,0 +1,13 @@
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{8-bit} & \multicolumn{2}{c}{12-bit} & \multicolumn{2}{c}{16-bit} \\
+Variant & Neg.\ (ns) & Build (ms) & Neg.\ (ns) & Build (ms) & Neg.\ (ns) & Build (ms) \\
+\midrule
+Bloom-basic & 19.7 & 14.9 & 21.7 & 27.0 & 23.4 & 45.3 \\
+Bloom-fast & 15.3 & 6.6 & 16.8 & 24.6 & 17.7 & 42.5 \\
+\midrule
+Cuckoo-basic & 16.7 & 36.6 & 25.4 & 47.1 & 17.5 & 43.4 \\
+Cuckoo-range & 10.9 & 27.3 & 18.0 & 36.2 & 12.8 & 34.2 \\
+Cuckoo-fast & 4.9 & 28.1 & 5.7 & 36.6 & 6.0 & 34.0 \\
+\bottomrule
+\end{tabular}

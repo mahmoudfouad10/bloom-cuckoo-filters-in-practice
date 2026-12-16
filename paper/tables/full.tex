@@ -1,0 +1,67 @@
+\begin{longtable}{llrlrrr}
+\toprule
+Data & $n$ & Setting & Filter & Build (ms) & Neg.\ (ns) & FPR (\%) \\
+\midrule
+\endhead
+random & 100,000 & 8-bit & Bloom-fast & 0.57 {\scriptsize (0.56--0.58)} & 13.06 {\scriptsize (13.02--13.48)} & 1.6770 \\
+random & 100,000 & 8-bit & Cuckoo-fast & 2.36 {\scriptsize (2.34--2.46)} & 4.14 {\scriptsize (4.10--4.24)} & 2.9420 \\
+random & 100,000 & 12-bit & Bloom-fast & 0.77 {\scriptsize (0.77--0.77)} & 13.40 {\scriptsize (13.35--14.26)} & 0.2190 \\
+random & 100,000 & 12-bit & Cuckoo-fast & 3.10 {\scriptsize (3.01--3.18)} & 4.00 {\scriptsize (3.97--4.04)} & 0.1840 \\
+random & 100,000 & 16-bit & Bloom-fast & 0.98 {\scriptsize (0.97--1.04)} & 13.56 {\scriptsize (13.46--13.61)} & 0.0260 \\
+random & 100,000 & 16-bit & Cuckoo-fast & 2.41 {\scriptsize (2.38--2.91)} & 3.97 {\scriptsize (3.88--4.16)} & 0.0090 \\
+random & 200,000 & 8-bit & Bloom-fast & 1.15 {\scriptsize (1.13--1.23)} & 13.70 {\scriptsize (13.36--14.13)} & 1.6575 \\
+random & 200,000 & 8-bit & Cuckoo-fast & 4.87 {\scriptsize (4.79--4.97)} & 4.29 {\scriptsize (4.21--4.34)} & 2.9255 \\
+random & 200,000 & 12-bit & Bloom-fast & 1.63 {\scriptsize (1.58--1.83)} & 13.82 {\scriptsize (13.69--14.33)} & 0.2075 \\
+random & 200,000 & 12-bit & Cuckoo-fast & 6.62 {\scriptsize (6.25--6.85)} & 4.20 {\scriptsize (4.03--4.50)} & 0.1845 \\
+random & 200,000 & 16-bit & Bloom-fast & 2.10 {\scriptsize (2.06--3.98)} & 14.18 {\scriptsize (13.91--14.90)} & 0.0285 \\
+random & 200,000 & 16-bit & Cuckoo-fast & 5.03 {\scriptsize (4.94--5.26)} & 4.15 {\scriptsize (3.99--5.30)} & 0.0090 \\
+random & 500,000 & 8-bit & Bloom-fast & 3.13 {\scriptsize (3.03--3.32)} & 14.32 {\scriptsize (14.17--14.62)} & 1.7010 \\
+random & 500,000 & 8-bit & Cuckoo-fast & 12.83 {\scriptsize (12.78--13.65)} & 4.58 {\scriptsize (4.51--4.77)} & 2.9320 \\
+random & 500,000 & 12-bit & Bloom-fast & 4.47 {\scriptsize (4.32--5.02)} & 14.89 {\scriptsize (14.63--16.29)} & 0.2202 \\
+random & 500,000 & 12-bit & Cuckoo-fast & 16.52 {\scriptsize (16.25--17.14)} & 4.42 {\scriptsize (4.26--4.99)} & 0.1882 \\
+random & 500,000 & 16-bit & Bloom-fast & 17.59 {\scriptsize (5.51--21.62)} & 17.47 {\scriptsize (15.06--18.43)} & 0.0282 \\
+random & 500,000 & 16-bit & Cuckoo-fast & 13.82 {\scriptsize (13.52--17.67)} & 5.19 {\scriptsize (4.39--6.19)} & 0.0114 \\
+random & 1,000,000 & 8-bit & Bloom-fast & 6.58 {\scriptsize (6.41--7.24)} & 15.26 {\scriptsize (15.01--15.52)} & 1.6800 \\
+random & 1,000,000 & 8-bit & Cuckoo-fast & 28.06 {\scriptsize (27.44--28.88)} & 4.90 {\scriptsize (4.79--5.01)} & 2.9227 \\
+random & 1,000,000 & 12-bit & Bloom-fast & 24.56 {\scriptsize (23.75--25.36)} & 16.82 {\scriptsize (16.59--17.17)} & 0.2177 \\
+random & 1,000,000 & 12-bit & Cuckoo-fast & 36.57 {\scriptsize (35.91--38.45)} & 5.68 {\scriptsize (5.38--5.95)} & 0.1824 \\
+random & 1,000,000 & 16-bit & Bloom-fast & 42.54 {\scriptsize (41.42--42.59)} & 17.74 {\scriptsize (17.33--18.04)} & 0.0277 \\
+random & 1,000,000 & 16-bit & Cuckoo-fast & 34.00 {\scriptsize (32.97--36.25)} & 5.98 {\scriptsize (5.67--7.82)} & 0.0114 \\
+random & 2,000,000 & 8-bit & Bloom-fast & 41.91 {\scriptsize (32.10--54.13)} & 18.66 {\scriptsize (18.01--27.92)} & 1.6667 \\
+random & 2,000,000 & 8-bit & Cuckoo-fast & 73.77 {\scriptsize (69.12--95.51)} & 6.79 {\scriptsize (6.19--11.03)} & 2.9145 \\
+random & 2,000,000 & 12-bit & Bloom-fast & 68.57 {\scriptsize (66.04--99.58)} & 19.33 {\scriptsize (18.97--37.40)} & 0.2151 \\
+random & 2,000,000 & 12-bit & Cuckoo-fast & 84.36 {\scriptsize (82.82--130.23)} & 7.48 {\scriptsize (6.97--10.54)} & 0.1831 \\
+random & 2,000,000 & 16-bit & Bloom-fast & 85.71 {\scriptsize (79.91--113.62)} & 22.67 {\scriptsize (19.46--33.25)} & 0.0279 \\
+random & 2,000,000 & 16-bit & Cuckoo-fast & 80.65 {\scriptsize (78.70--127.75)} & 8.67 {\scriptsize (6.59--12.79)} & 0.0115 \\
+urls & 100,000 & 8-bit & Bloom-fast & 0.55 {\scriptsize (0.55--0.59)} & 13.11 {\scriptsize (12.93--13.20)} & 1.6960 \\
+urls & 100,000 & 8-bit & Cuckoo-fast & 2.37 {\scriptsize (2.31--2.47)} & 4.11 {\scriptsize (4.06--4.28)} & 2.9140 \\
+urls & 100,000 & 12-bit & Bloom-fast & 0.76 {\scriptsize (0.76--0.81)} & 13.47 {\scriptsize (13.42--16.12)} & 0.2200 \\
+urls & 100,000 & 12-bit & Cuckoo-fast & 3.11 {\scriptsize (3.03--3.26)} & 4.02 {\scriptsize (3.98--4.16)} & 0.1940 \\
+urls & 100,000 & 16-bit & Bloom-fast & 0.96 {\scriptsize (0.96--0.97)} & 13.68 {\scriptsize (13.55--13.90)} & 0.0280 \\
+urls & 100,000 & 16-bit & Cuckoo-fast & 2.39 {\scriptsize (2.36--2.48)} & 3.98 {\scriptsize (3.91--3.99)} & 0.0120 \\
+urls & 200,000 & 8-bit & Bloom-fast & 1.14 {\scriptsize (1.13--1.22)} & 13.71 {\scriptsize (13.52--13.78)} & 1.6905 \\
+urls & 200,000 & 8-bit & Cuckoo-fast & 4.89 {\scriptsize (4.77--4.99)} & 4.30 {\scriptsize (4.26--4.84)} & 2.9530 \\
+urls & 200,000 & 12-bit & Bloom-fast & 1.59 {\scriptsize (1.58--1.68)} & 13.84 {\scriptsize (13.78--14.09)} & 0.2255 \\
+urls & 200,000 & 12-bit & Cuckoo-fast & 6.31 {\scriptsize (6.15--6.46)} & 4.10 {\scriptsize (4.04--4.40)} & 0.1940 \\
+urls & 200,000 & 16-bit & Bloom-fast & 3.52 {\scriptsize (3.44--3.63)} & 14.74 {\scriptsize (14.54--15.28)} & 0.0280 \\
+urls & 200,000 & 16-bit & Cuckoo-fast & 5.35 {\scriptsize (5.25--5.56)} & 4.60 {\scriptsize (4.49--4.80)} & 0.0120 \\
+urls & 500,000 & 8-bit & Bloom-fast & 5.23 {\scriptsize (4.79--5.79)} & 15.26 {\scriptsize (15.24--16.06)} & 1.6898 \\
+urls & 500,000 & 8-bit & Cuckoo-fast & 14.06 {\scriptsize (13.73--14.19)} & 5.41 {\scriptsize (5.10--5.87)} & 2.9228 \\
+urls & 500,000 & 12-bit & Bloom-fast & 4.85 {\scriptsize (4.78--5.09)} & 15.10 {\scriptsize (14.83--15.21)} & 0.2172 \\
+urls & 500,000 & 12-bit & Cuckoo-fast & 16.86 {\scriptsize (16.28--17.62)} & 4.85 {\scriptsize (4.51--5.00)} & 0.1834 \\
+urls & 500,000 & 16-bit & Bloom-fast & 5.85 {\scriptsize (5.62--6.43)} & 15.26 {\scriptsize (15.04--17.00)} & 0.0278 \\
+urls & 500,000 & 16-bit & Cuckoo-fast & 13.85 {\scriptsize (13.66--14.33)} & 4.49 {\scriptsize (4.36--4.67)} & 0.0122 \\
+urls & 1,000,000 & 8-bit & Bloom-fast & 7.43 {\scriptsize (6.44--15.69)} & 17.03 {\scriptsize (15.73--27.09)} & 1.6735 \\
+urls & 1,000,000 & 8-bit & Cuckoo-fast & 33.29 {\scriptsize (29.22--39.10)} & 5.54 {\scriptsize (4.82--20.39)} & 2.9019 \\
+urls & 1,000,000 & 12-bit & Bloom-fast & 24.19 {\scriptsize (19.07--28.17)} & 17.79 {\scriptsize (16.98--23.91)} & 0.2166 \\
+urls & 1,000,000 & 12-bit & Cuckoo-fast & 39.74 {\scriptsize (37.03--54.74)} & 6.24 {\scriptsize (5.74--11.82)} & 0.1830 \\
+urls & 1,000,000 & 16-bit & Bloom-fast & 42.38 {\scriptsize (25.18--48.65)} & 19.00 {\scriptsize (17.75--20.15)} & 0.0276 \\
+urls & 1,000,000 & 16-bit & Cuckoo-fast & 37.98 {\scriptsize (34.43--39.75)} & 6.78 {\scriptsize (6.10--11.78)} & 0.0115 \\
+urls & 2,000,000 & 8-bit & Bloom-fast & 51.96 {\scriptsize (40.55--57.95)} & 25.23 {\scriptsize (17.80--31.25)} & 1.6844 \\
+urls & 2,000,000 & 8-bit & Cuckoo-fast & 119.97 {\scriptsize (69.03--127.41)} & 12.88 {\scriptsize (6.13--13.91)} & 2.9169 \\
+urls & 2,000,000 & 12-bit & Bloom-fast & 77.38 {\scriptsize (62.03--83.15)} & 28.71 {\scriptsize (19.96--34.02)} & 0.2184 \\
+urls & 2,000,000 & 12-bit & Cuckoo-fast & 117.19 {\scriptsize (90.88--132.28)} & 10.23 {\scriptsize (7.46--13.16)} & 0.1850 \\
+urls & 2,000,000 & 16-bit & Bloom-fast & 107.43 {\scriptsize (103.01--123.26)} & 27.92 {\scriptsize (26.29--37.53)} & 0.0281 \\
+urls & 2,000,000 & 16-bit & Cuckoo-fast & 129.68 {\scriptsize (109.04--140.36)} & 13.16 {\scriptsize (9.73--15.21)} & 0.0121 \\
+\bottomrule
+\end{longtable}

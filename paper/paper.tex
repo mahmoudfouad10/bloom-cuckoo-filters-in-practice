@@ -1,0 +1,628 @@
+\documentclass[a4paper,UKenglish,cleveref,autoref]{lipics-v2021}
+
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\graphicspath{{../plots/}{plots/}}
+
+\nolinenumbers
+\hideLIPIcs
+\bibliographystyle{plainurl}
+
+\title{Bloom and Cuckoo Filters in Practice: How Much Does the Implementation Matter?}
+\titlerunning{Bloom and Cuckoo Filters in Practice}
+
+% confirm names, order and the final team size with the instructor (the course says 5 members, the proposal lists 6)
+\author{Ahmed Mohamed Salah Saad Abdelkader El-Khamy}{Kafr El-Sheikh University, Egypt}{}{}{}
+\author{Mahmoud Fouad Abdelmawla Mohamed Sayed Ahmed}{Kafr El-Sheikh University, Egypt}{}{}{}
+\author{Mahmoud Fayez Mahmoud Abdou Mohamed Khadr}{Kafr El-Sheikh University, Egypt}{}{}{}
+\author{Mahmoud Mohamed Abou El-Hamoul Abdel Aziz}{Kafr El-Sheikh University, Egypt}{}{}{}
+\author{Amr Ayman Mohamed Hosny Ibrahim El-Hanafy}{Kafr El-Sheikh University, Egypt}{}{}{}
+\author{Fawzy El-Sayed Abdelkarim Khattab Omar El-Gamal}{Kafr El-Sheikh University, Egypt}{}{}{}
+\authorrunning{A. El-Khamy et al.}
+\Copyright{Ahmed El-Khamy, Mahmoud Fouad, Mahmoud Fayez, Mahmoud Abou El-Hamoul, Amr El-Hanafy and Fawzy El-Gamal}
+
+\ccsdesc[500]{Theory of computation~Bloom filters and hashing}
+\keywords{Bloom filter, cuckoo filter, approximate membership, experimental algorithmics}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Bloom and cuckoo filters answer approximate membership queries, reporting a key as definitely
+absent or possibly present. We study how the two compare in memory, false positive rate,
+query time and build time as the number of keys grows from 100\,000 to 2\,000\,000. We
+implement both in C++, each in a basic and an optimised version, and compare them at equal
+memory (8.5, 12.8 and 17 bits per key) on random 64-bit keys and Tranco URL hashes, with the
+Bloom, cuckoo, xor and ribbon filters of FastFilter as baselines.
+
+Our results show that implementation choices matter as much as the data structure. Across
+all 30 instances, our optimised cuckoo filter answers negative queries 2.0 to 3.4 times
+faster than our optimised Bloom filter (Wilcoxon $p=0.002$ at each memory setting), whereas
+with basic implementations Bloom is faster at 12 bits per key. False positive rates reverse
+with memory: Bloom is lower at 8.5 bits per key (1.68\% vs.\ 2.92\%), while cuckoo is lower
+from 12.8 bits. Bloom builds faster at 8 and 12 bits, but not at 16. Static xor and ribbon
+filters achieve a roughly four times lower false positive rate than Bloom around 9 bits per
+key.
+\end{abstract}
+
+\section{Introduction}
+
+Many systems need to know quickly whether a key belongs to a large set, for example before
+reading an SSTable from disk in a storage engine, checking a URL blocklist in a proxy, or
+filtering flows in a router. Storing the whole set is often too expensive. An approximate
+membership filter stores a compact summary instead: it may report a key that was never
+inserted (a false positive), but it never misses an inserted key. In read-heavy workloads
+where most queried keys are absent, negative query latency sits directly on the critical
+path, while build time determines how fast an index can be constructed or compacted.
+
+The Bloom filter~\cite{bloom1970} is the classic solution and is widely used in network
+applications~\cite{broder2004}. The cuckoo filter~\cite{fan2014} stores short fingerprints
+in a cuckoo hash table and is often presented as a better alternative. In practice, the
+outcome of such a comparison can depend on the memory budget and on low-level
+implementation choices, not only on the data structure.
+
+Our research question is: \emph{how do Bloom and cuckoo filters compare in memory, false
+positive rate, query time and build time as the number of keys grows?} We test three
+hypotheses, each stated before running the experiments.
+\begin{itemize}
+    \item \textbf{H1.} Bloom takes less time to build than cuckoo.
+    \item \textbf{H2.} Cuckoo answers negative queries faster than Bloom.
+    \item \textbf{H3.} Cuckoo has a lower false positive rate than Bloom at the same memory.
+\end{itemize}
+
+Our contributions are:
+\begin{itemize}
+    \item C++ implementations of both filters in a basic and an optimised form, with an
+    ablation that separates the effect of each optimisation (\cref{sec:ablation}).
+    \item A comparison at identical memory on random 64-bit keys and on URLs from the Tranco
+    list, with 100\,000 to 2\,000\,000 keys and three memory settings, with medians, ranges
+    and Wilcoxon signed-rank tests (\cref{sec:results}).
+    \item A comparison with the Bloom, cuckoo, xor~\cite{graf2020} and
+    ribbon~\cite{dillinger2021} filters of the FastFilter library (\cref{sec:libs}).
+    \item The finding that the ranking of the two filters depends on the implementation and on
+    the memory budget. H2 holds for our optimised filters but fails for basic ones at
+    12 bits per key; H1 holds at 8 and 12 bits but not at 16; H3 fails at 8.5 bits per key.
+    We explain each case in \cref{sec:analysis}.
+\end{itemize}
+
+\section{Related Work}
+
+\paragraph*{Bloom filters.}
+Bloom~\cite{bloom1970} introduced the filter and Broder and Mitzenmacher~\cite{broder2004}
+survey its uses. Kirsch and Mitzenmacher~\cite{kirsch2008} show that two hash functions are
+enough to simulate $k$ of them without changing the asymptotic false positive rate; we use
+this construction. Putze, Sanders and Singler~\cite{putze2009} analyse the cache behaviour of
+Bloom filters and propose blocked variants. Lang et al.~\cite{lang2019} extend this line with
+register-blocked and cache-sectorized filters and show that Bloom filters overtake cuckoo
+filters when throughput requirements are high. These papers improve the Bloom filter
+itself; our study asks how much of the gap to cuckoo filters is explained by implementation
+details of the textbook version.
+
+\paragraph*{Cuckoo-based filters.}
+Cuckoo hashing~\cite{pagh2004} places each key in one of two buckets and moves keys between
+them on collisions. Fan et al.~\cite{fan2014} store only fingerprints and compute the
+alternative bucket from the fingerprint, which gives a filter that supports deletion and uses
+less space than a Bloom filter at low false positive rates. Morton filters~\cite{breslow2018}
+compress cuckoo filters further using biased bucket layouts and block-level compression for
+higher throughput. Fan et al.\ compare against their own implementations. We do not re-evaluate their code; we ask
+how the comparison changes when each filter is written in a basic and in an optimised way, at the
+same memory, and we test the differences statistically.
+
+\paragraph*{Static filters.}
+Xor filters~\cite{graf2020} and their successor binary fuse filters~\cite{graf2022}, as well
+as ribbon filters~\cite{dillinger2021}, are built once from the full key set and then
+queried. They need close to the information-theoretic minimum of space (e.g.\ binary fuse
+filters reduce the xor overhead to under 9 bits per key at 8-bit fingerprints) but cannot
+take further insertions. We include FastFilter's xor and ribbon filters as static reference
+points alongside our dynamic Bloom and cuckoo comparison.
+
+\paragraph*{Methodology.}
+Our keys come from the Tranco ranking~\cite{pochat2019}. We compare paired medians with the
+Wilcoxon signed-rank test~\cite{wilcoxon1945}.
+
+\section{Algorithms and Implementation}
+
+Both filters receive a 64-bit key $x$ and compute two independent-looking hashes via the
+SplitMix64 finaliser (\texttt{mix64}): $h_1=\mathrm{mix64}(x)$ and $h_2=\mathrm{mix64}(h_1)$.
+All implementations use only the C++ standard library and require $O(n)$ bits of space.
+
+\subsection{Bloom filter}
+
+A Bloom filter keeps a bit array of $m=\lfloor cn\rfloor$ bits for $n$ keys ($c$ bits per key),
+stored in $\lceil m/64\rceil$ 64-bit words ($O(n)$ space), and sets $k$ bits per key. A query
+returns ``maybe present'' only if all $k$ bits are set. With $k=c\ln 2$ the false positive
+rate is about $0.6185^{c}$~\cite{broder2004}. Insertion and positive queries take $O(k)$ time.
+A negative query stops at the first zero bit; with half of the bits set it needs about two
+probes in expectation ($O(1)$ expected time). Following Kirsch and
+Mitzenmacher~\cite{kirsch2008}, the $k$ positions are $g_i=h_1+i\,h_2$ for $i<k$.
+
+\emph{Bloom-basic} computes $g_i \bmod m$ with a 64-bit division on every step.
+\emph{Bloom-fast} maps a 64-bit hash $h$ to $[0,m)$ without division via a 128-bit
+multiply-high (\texttt{fastRange}): $\lfloor hm/2^{64}\rfloor$, and updates
+$h \leftarrow h + h_2$ incrementally in 64-bit arithmetic. Both use
+$k=\max(1,\mathrm{round}(c\ln 2))$ (\cref{sec:tuning}).
+
+\subsection{Cuckoo filter}
+
+Our cuckoo filter stores $f$-bit fingerprints ($f\in\{8,12,16\}$) in buckets of four slots,
+packed back to back without padding inside an array of 64-bit words. A zero fingerprint
+denotes an empty slot. With target load $\alpha=0.94$, the table has
+$m=\lceil n/(4\alpha)\rceil$ buckets, i.e.\ about $f/\alpha$ bits per key ($O(n)$ space). A
+key with fingerprint $\varphi\ne 0$ and first bucket $i_1$ may live in $i_1$ or
+$i_2=(H(\varphi)-i_1) \bmod m$, where $H$ maps $\mathrm{mix64}(\varphi)$ into $[0,m)$. The
+map $i\mapsto (H(\varphi)-i) \bmod m$ is an involution, so $i_1$ can be recovered from $i_2$
+without storing the key. Fan et al.~\cite{fan2014} use an XOR for this, which requires a
+power-of-two number of buckets; our modular subtraction allows any $m$ and therefore
+fine-grained memory budgets.
+
+An insertion tries both buckets; if both are full, it evicts a slot chosen by a seeded
+\texttt{std::mt19937} (\texttt{rng(1)}, slot $s=\texttt{rng()} \bmod 4$), moves the evicted
+fingerprint to its alternative bucket and repeats for at most 500 kicks. If this fails, the
+last evicted fingerprint and its bucket are saved in a one-element victim cache and all
+subsequent insertions are refused. A query checks both buckets and the victim cache. A query
+takes $O(1)$ worst-case time (eight slots). Insertions take $O(1)$ expected amortized time
+as long as the load stays below the threshold of about $95\%$ for four slots per
+bucket~\cite{fan2014}. The false positive rate is about $2\cdot 4\alpha/2^{f}$ since a query
+compares against eight slots, of which a fraction $\alpha$ is occupied~\cite{fan2014}.
+
+We implement three variants:
+\begin{itemize}
+    \item \emph{Cuckoo-basic} computes $\varphi = ((h_1 \gg 32) \bmod (2^f-1)) + 1$, uses
+    \texttt{\%} for bucket indices and $H(\varphi)$, and reads each slot with a separate bit
+    extraction across 64-bit word boundaries.
+    \item \emph{Cuckoo-range} replaces all \texttt{\%} operations by \texttt{fastRange} and
+    computes $\varphi = h_1 \mathbin{\&} (2^f-1)$ (mapped to $1$ if zero).
+    \item \emph{Cuckoo-fast} additionally compares all four slots of a bucket at once. Because
+    $4f\in\{32,48,64\}$ bits is a whole number of bytes, every bucket starts at a byte boundary
+    (offset $4fb/8$). We append one extra 64-bit word at the end of the table so a single
+    unaligned 8-byte \texttt{std::memcpy} load always stays in bounds. We XOR the 8-byte
+    word $v$ with $\varphi\cdot\mathtt{low}$, where $\mathtt{low}=\sum_{s=0}^{3} 2^{sf}$
+    repeats $1$ in the least significant bit of each slot, turning any matching slot to zero.
+    We then test $((x-\mathtt{low})\,\&\,\sim x\,\&\,\mathtt{high})\ne 0$, where
+    $\mathtt{high}=\mathtt{low}\ll(f-1)$ marks the most significant bit of each of the four
+    slots. For $f\in\{8,12\}$, bytes beyond $4f$ bits in $v$ cannot corrupt the test because
+    subtraction borrows only upward toward higher bits and \texttt{\& high} clears all bits
+    at index $\ge 4f$.
+\end{itemize}
+
+Cuckoo-range and Cuckoo-fast share the exact same fingerprint map, bucket indices and
+eviction RNG sequence, so they build identical tables and serve as mutual references in
+correctness testing (\cref{sec:setup}).
+
+\section{Experimental Setup}\label{sec:setup}
+
+\paragraph*{Instances.}
+We use two datasets. \emph{Random} keys are distinct 64-bit values from a seeded Mersenne
+twister (\texttt{std::mt19937\_64}). \emph{URL} keys come from the Tranco top-million
+domain list~\cite{pochat2019} (downloaded on 13 December 2026 via Tranco's latest-list
+endpoint without a fixed list ID; the exact snapshot is saved in \texttt{data/top-1m.csv}).
+We form four million URLs by pairing every domain with \texttt{/}, then \texttt{/about},
+\texttt{/login} and \texttt{/search} (\texttt{https://domain/page}), hash each URL with
+64-bit FNV-1a followed by \texttt{mix64}, Fisher--Yates shuffle the four million hashes with
+\texttt{std::mt19937\_64}, and take the first $n$ as positive keys and the next $n$ as
+negative keys. We use $n\in\{100\,000, 200\,000, 500\,000, 1\,000\,000, 2\,000\,000\}$.
+Positive queries are the inserted keys. Negative queries are the other $n$ keys; a test
+confirms that no negative key was inserted for all 25 combinations of size and seed. This
+extends the proposal's three sizes with 200\,000 and 2\,000\,000 keys. Every filter sees the
+same keys and queries.
+
+\paragraph*{Memory.}
+The cuckoo filter with $f=8,12,16$ uses $8.51$, $12.77$ and $17.02$ bits per key, and the
+Bloom filter gets exactly the same number of bits. We call these the 8-, 12- and 16-bit
+settings. All comparisons between our filters are at equal memory by construction.
+
+\paragraph*{Baselines.}
+Our textbook baselines are Bloom-basic and Cuckoo-basic. The library baselines are the
+Bloom filter (non-branchless version), cuckoo filter, xor filter and ribbon filter of
+FastFilter (\texttt{fastfilter\_cpp}, commit \texttt{7c5bf18}), compiled with the same
+compiler and flags. We write ``FF'' for these. The library Bloom filter only supports whole
+bits per key, so we use 9, 13 and 17 bits. FF Xor exists for 8 and 16 bits only. FF Ribbon is
+the homogeneous ribbon filter of the library's benchmark settings with 64-bit coefficient
+rows and 8, 12 or 16 result bits. We do not tune the library filters beyond their defaults.
+
+\paragraph*{Measures.}
+We report memory as bits per key, the false positive rate (FPR) as the fraction of the $n$
+negative queries answered ``maybe present'', build time as the milliseconds to insert $n$
+keys into an empty filter (allocation excluded), and query time as nanoseconds per query over
+a batch of $n$ lookups in the order of the key array. The batch result is accumulated so the
+compiler cannot remove the lookups. Positive and negative queries are timed separately.
+
+\paragraph*{Protocol.}
+For each combination of dataset, size and memory setting we run five independent runs with
+different seeds (key sets). In each run, each timing is the median of seven repetitions after
+one untimed warm-up repetition. The order of the five filters rotates between runs. We report
+the median of the five runs and their minimum and maximum. We compare two filters with the
+two-sided Wilcoxon signed-rank test on the paired medians of the 10 instances of a memory
+setting (2 datasets $\times$ 5 sizes). With 10 pairs the smallest possible $p$ is
+$2/2^{10}\approx 0.002$, reached when all 10 pairs point the same way. We call a difference
+significant if $p<0.05$.
+
+\paragraph*{Hardware and software.}
+All runs use one thread on a laptop with an Intel Core i5-12450H (4 performance and 4
+efficiency cores, 1.25\,MB L2 per performance core, 12\,MB shared L3, up to
+4.4\,GHz), 15.7\,GB RAM, Windows 11, g++ 10.3.0 (TDM-GCC) with
+\texttt{-std=c++17 -O3 -march=native}. We did not pin threads or fix the clock frequency. The
+largest filter (2\,million keys, 17 bits per key) is 4.3\,MB and fits in the L3 cache. Time
+for key generation and input parsing is not measured.
+
+\paragraph*{Correctness.}
+Before timing, every filter passes unit tests. Each inserted key must be reported
+(no false negatives), including for $n=1$ and $n=10$. The measured FPR is compared with the
+theoretical value ($0.6185^c$ for Bloom, $8\alpha/2^f$ for cuckoo). Cuckoo-range and
+Cuckoo-fast must give the same answer for every inserted and negative key at five seeds and
+eight sizes up to two million keys. We also test the library wrappers and the URL
+datasets, and record failed insertions and false negatives on every benchmark run: across all
+1\,300 evaluation rows (9 filters across 10 instances and 5 seeds), zero insertions failed and
+zero false negatives occurred. \texttt{std::unordered\_set} is only used to make random keys
+distinct and to check that URL datasets are disjoint.
+
+\paragraph*{Tuning.}\label{sec:tuning}
+We tuned on training instances only: sizes 150\,000 and 750\,000 and seeds 1--3, none of which
+appear in the evaluation (sizes above, seeds 42--46). For the cuckoo filter we varied the
+target load $\alpha\in\{0.90,\dots,0.96\}$ and the maximum number of kicks
+$\in\{100,500,2000\}$; for the Bloom filter the number of hash functions $k$ around the
+optimum $c\ln 2$. \Cref{tab:tune-cuckoo} shows that 100 kicks fail already at $\alpha=0.92$,
+while 500 kicks never fail up to $\alpha=0.95$ and fail once at $0.96$. Higher load saves
+memory (12.50 against 13.33 bits per key at 12 bits) but raises build time (21.8 against
+13.6\,ms). We chose $\alpha=0.94$ and 500 kicks, which gave no failed insertions ($0.95$ also gave none but
+is closer to the failure point). For Bloom,
+\cref{tab:tune-bloom} confirms that $k=\mathrm{round}(c\ln 2)$ gives the lowest FPR at 8 and
+12 bits ($k=6$ and $k=9$); at 16 bits $k=11,12,13$ are within 0.001 percentage points on
+the six small training instances because each run sees few false positives, and we retain the
+theoretical optimum $k=12$. A smaller $k$ is faster but increases the FPR, e.g.\ $k=7$ instead
+of 9 at 12 bits is 20\% faster for negative queries and has 8\% more false positives. We keep
+the optimal $k$ so that Bloom is compared at its minimum FPR for the given memory.
+
+\begin{table}[t]
+\centering\small
+\input{tables/tune_cuckoo}
+\caption{Tuning the cuckoo filter at 12 bits on training instances. ``failed'' counts
+refused insertions summed over the six instances (after the first failure, all later
+insertions are refused); build time is the median over instances.}
+\label{tab:tune-cuckoo}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\input{tables/tune_bloom}
+\caption{Tuning the number of hash functions $k$ of the Bloom filter on training instances
+(median over six instances). Bold: lowest FPR. The optimum $k=\mathrm{round}(c\ln 2)$ is 6, 9
+and 12.}
+\label{tab:tune-bloom}
+\end{table}
+
+\section{Results}\label{sec:results}
+
+\Cref{tab:main} shows all filters at one million random keys; the same table for URL keys
+is in \cref{app:urls}. The URL results differ little from the random ones: the median ratio
+of negative query times between the two datasets is $1.04$ for Bloom-fast and $1.10$ for
+Cuckoo-fast. This is expected, because every filter receives 64-bit hashes and not strings.
+
+\begin{table}[t]
+\centering\footnotesize
+\resizebox{\textwidth}{!}{\input{tables/main_random}}
+\caption{Results at one million random keys: median of five runs (minimum--maximum in
+parentheses). Bold: best value in the setting. $^\dagger$: Cuckoo-fast differs
+significantly from Bloom-fast ($p<0.05$, Wilcoxon over 10 instances).}
+\label{tab:main}
+\end{table}
+
+\subsection{Hypotheses}
+
+\paragraph*{H1 (build time).}
+Bloom-fast builds faster than Cuckoo-fast at 8 and 12 bits per key ($p=0.002$ for both) but
+there is no significant difference at 16 bits ($p=1.0$, \cref{tab:wil}). For the basic
+implementations Bloom is faster at all three settings ($p\le 0.027$). H1 is supported at 8
+and 12 bits and not at 16. Over all instances, Cuckoo-fast needs 1.2 to 4.5 times as long as
+Bloom-fast at 8 and 12 bits, but only 0.8 to 2.5 times as long at 16 bits.
+
+\paragraph*{H2 (negative queries) and positive queries.}
+Cuckoo-fast is faster than Bloom-fast on all 30 instances, by a factor of 1.96 to 3.44
+($p=0.002$ at every setting). The basic implementations show a different picture: Cuckoo-basic
+is faster at 8 and 16 bits but Bloom-basic is faster at 12 bits (21.7 against 25.4\,ns at one
+million keys, $p=0.002$). H2 is therefore supported for optimised code and rejected for
+basic code at 12 bits. For positive queries, Bloom-fast is faster at 8 bits (6.8 against
+8.7\,ns at one million random keys, $p=0.004$), whereas Cuckoo-fast is faster at 12 bits
+(9.7 against 10.8\,ns, $p=0.049$) and at 16 bits (10.0 against 14.8\,ns, $p=0.002$).
+
+\paragraph*{H3 (false positive rate) and dataset comparison.}
+At 8.51 bits per key the Bloom filter has the lower FPR: 1.68\% against 2.92\% ($p=0.002$).
+At 12.77 bits cuckoo is lower (0.182\% against 0.218\%) and at 17.02 bits cuckoo is lower by a
+factor of 2.3 to 3.2 on all instances. The measured values agree with theory: $0.6185^c$ gives
+1.67\%, 0.216\% and 0.028\% for Bloom, and $8\alpha/2^f$ gives 2.94\%, 0.184\% and 0.0115\%
+for cuckoo. H3 is rejected at 8.5 bits and supported from 12.8 bits. Comparing \cref{tab:main}
+with \cref{app:urls}, both datasets show the same ordering and nearly identical FPRs (within
+0.007 percentage points at one million keys), while URL runs exhibit roughly twice the
+run-to-run timing spread (median relative range 22\% vs.\ 11\% across all algorithms).
+
+\begin{table}[t]
+\centering\small
+\input{tables/wilcoxon}
+\caption{Wilcoxon signed-rank tests over the 10 instances of each setting. B: Bloom has the
+lower value, C: cuckoo has the lower value (with $p$-value); n.s.: $p\ge 0.05$. ``Basic'' compares
+Bloom-basic with Cuckoo-basic, ``fast'' compares Bloom-fast with Cuckoo-fast.}
+\label{tab:wil}
+\end{table}
+
+\subsection{Scaling with the number of keys}
+
+\Cref{fig:build,fig:query} show build and query time against $n$ on log--log axes. A
+least-squares fit through the five sizes gives the slope of each curve. Build time grows
+faster than the linear theory: the slopes are 1.09 to 1.27 for the basic filters and for
+Cuckoo-range and Cuckoo-fast, but 1.53 (random) and 1.57 (URL) for Bloom-fast. Query time
+should be constant, but the slopes are 0.08 to 0.30: queries get slower as the filter grows.
+We discuss both effects in \cref{sec:analysis}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{scaling_build.pdf}
+\caption{Build time against the number of keys (12-bit setting, median of five runs). The dashed line is the
+linear growth $O(n)$ through the first point.}
+\label{fig:build}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{scaling_query.pdf}
+\caption{Negative query time against the number of keys (12-bit setting). The dashed line is constant time.}
+\label{fig:query}
+\end{figure}
+
+\subsection{Ablation}\label{sec:ablation}
+
+\Cref{tab:ablation} removes one optimisation at a time. Replacing \texttt{\%} by
+\texttt{fastRange} speeds up negative queries by 1.16 to 1.51 times for Bloom and by 1.31 to
+2.07 times for cuckoo (range over all instances). Checking the four slots of a bucket at once
+adds a further 1.41 to 4.18 times for cuckoo (2.2, 3.2 and 2.1 times at 8, 12 and 16 bits at
+one million random keys). Build time improves by 1.14 to 1.86 times from Cuckoo-basic to
+Cuckoo-fast. The bucket comparison is therefore the largest single factor, larger than the
+removal of the divisions.
+
+\begin{table}[t]
+\centering\small
+\input{tables/ablation}
+\caption{Ablation at one million random keys (median of five runs).}
+\label{tab:ablation}
+\end{table}
+
+\subsection{Comparison with the FastFilter library}\label{sec:libs}
+
+\Cref{tab:main} and \cref{fig:fpr,fig:queryall} compare our filters with the library at
+one million keys. Our Bloom-fast is on par with the library Bloom filter: across all
+instances the library needs 0.80 to 1.71 times as long for negative queries and 0.58 to 2.21
+times as long to build. The library cuckoo filter is faster than Cuckoo-fast on small
+inputs but uses much more memory (see \cref{sec:analysis}); across all instances it needs 0.75
+to 2.49 times as long as Cuckoo-fast for a negative query. The static filters need more
+build time (FF Xor 113\,ms and FF Ribbon 45\,ms against 6.6\,ms for Bloom-fast at one
+million keys and 8 bits) but give a much lower FPR for the same memory: FF Xor reaches
+0.39\% at 9.84 bits per key and FF Ribbon 0.40\% at 8.75 bits, compared with 1.68\% for
+Bloom-fast at 8.51 bits. FF Xor also queries as fast as Cuckoo-fast (5.4 against 4.9\,ns), while
+FF Ribbon queries are slower than those of Bloom-fast (21 against 15\,ns).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fpr_all.pdf}
+\caption{False positive rate against memory at one million keys. Lower is better.}
+\label{fig:fpr}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{query_all.pdf}
+\caption{Negative query time against memory at one million keys. FF Cuckoo uses more bits per
+key than requested because of the way the library sizes its table.}
+\label{fig:queryall}
+\end{figure}
+
+\section{Analysis}\label{sec:analysis}
+
+We explain the results with four concrete cases. We had no access to hardware performance
+counters on our platform, so explanations that involve branch prediction and caches are
+hypotheses that fit the measurements, not measured causes.
+
+\paragraph*{Case 1: why Cuckoo-fast answers negative queries faster.}
+Bloom-fast needs 6.8\,ns for a positive and 15.3\,ns for a negative query at 8 bits, even
+though a negative query probes fewer bits. Cuckoo-fast shows the opposite: 8.7\,ns for
+positive and 4.9\,ns for negative queries. A positive Bloom query always runs the full loop
+of $k$ probes, whose branches are predictable, and its time grows linearly with $k$ (6.8, 10.8
+and 14.8\,ns for $k=6,9,12$, about 1.3\,ns per probe). A negative query leaves the loop after
+a random number of probes, which is an unpredictable branch. For cuckoo the branch
+$i_1$ versus $i_2$ is unpredictable for positive keys, but a negative key takes the same path
+every time: no slot matches. The extra cost of the unpredictable case is 8 to 9\,ns for
+Bloom and 3.8\,ns for cuckoo, which is of the order of one or two branch mispredictions on a
+4\,GHz core. Cuckoo-fast negative queries are almost independent of $f$ (4.9, 5.7, 6.0\,ns),
+because they always read two buckets and test them without a data-dependent loop. The ablation fits this
+explanation: the bucket comparison without a loop gives the largest speedup. With smaller
+$k$ the Bloom filter gets faster (10.1\,ns at $k=4$, \cref{tab:tune-bloom}) but with a
+higher FPR, and it is still twice as slow as Cuckoo-fast.
+
+\paragraph*{Case 2: the ranking depends on the implementation.}
+With basic implementations Bloom beats cuckoo at 12 bits (21.7 against 25.4\,ns); with
+optimised ones cuckoo wins by a factor of 3 (5.7 against 16.8\,ns). Specifically, at 8 and
+16 bits a bucket occupies 32 and 64 bits, so every slot fits inside a single 64-bit word. At
+12 bits a bucket spans 48 bits, which does not divide 64; slots frequently straddle word
+boundaries, triggering extra shifts, masks and a branch in \texttt{getSlot} that add roughly
+7--9\,ns to both Cuckoo-basic (16.7 to 25.4\,ns) and Cuckoo-range (10.9 to 18.0\,ns), in
+addition to Cuckoo-basic's divisions. Cuckoo-fast's single unaligned 8-byte load eliminates
+this 12-bit penalty completely (5.7\,ns). A study that compares one implementation of each
+filter can therefore reach either conclusion. This is the main reason for the three variants
+of the cuckoo filter in this paper, and it makes the comparison to published numbers difficult:
+papers that report one winner use one particular implementation.
+
+\paragraph*{Case 3: build time and the cache.}
+Bloom-fast build time jumps when the bit array grows beyond about 1\,MB. At 12 bits it takes
+4.5\,ms for 500\,000 keys (0.8\,MB) and 24.6\,ms for one million (1.6\,MB), a factor of 5.5
+for twice the keys. At 16 bits the measurements at 500\,000 keys (1.06\,MB) are not
+stable (median 17.6\,ms with a range of 5.5 to 21.6\,ms on random keys, and 5.8\,ms on URL
+keys), so we do not locate the jump from them. At 8 bits the filter is still 1.06\,MB at one
+million keys and build time doubles as expected (3.1 to 6.6\,ms from 500\,000 keys); the jump
+comes at two million keys (2.1\,MB, 41.9\,ms). The jump is of the order of the 1.25\,MB L2 cache
+of a performance core, although its exact position varies, and the 8\,MB
+array of keys that is streamed during the build competes for the same cache. The jump explains the slope of 1.5 for
+Bloom-fast in the scaling plot and why
+H1 fails at 16 bits: a Bloom insertion writes $k=12$ random positions, while a cuckoo
+insertion touches about two buckets. The build time of Cuckoo-fast has no jump and grows by
+about 2.2 per doubling. The same cache effect raises query time with $n$ (the slopes of
+0.08 to 0.30). All filters here fit in the 12\,MB L3 cache, so for much larger filters in
+main memory the ranking may change; Putze et al.~\cite{putze2009} predict $k$ cache misses
+for positive Bloom queries, against two for cuckoo.
+
+\paragraph*{Case 4: the false positive rate at equal memory and at equal FPR.}
+The FPR order flips between 8.5 and 12.8 bits per key because the two filters spend extra
+memory differently. One more fingerprint bit costs the cuckoo filter $1/\alpha=1.06$ bits per
+key and halves its FPR, while the same memory shrinks the Bloom FPR only by
+$0.6185^{1.06}=0.60$; but the cuckoo filter starts higher, with the constant factor $8\alpha$ in
+$8\alpha/2^f$. At 8.51 bits, Cuckoo-fast has an FPR of 2.92\%, and a Bloom
+filter would reach this FPR with only about 7.4 bits per key (from $0.6185^c$), i.e.\ 13\%
+less memory. At 12.77 bits the cuckoo filter reaches 0.182\%, for which a Bloom
+filter needs about 13.1 bits, 3\% more. The break-even is at $f\approx 11$ bits, i.e.\ an FPR of
+about 0.4\%. Fan et al.\ report that cuckoo filters use less space for $\varepsilon<3\%$~\cite{fan2014}. Our
+break-even is lower, probably because we do not implement semi-sorted buckets, which
+reduce the overhead from 3 to 2 bits per key~\cite{graf2020}. Static filters avoid the problem: xor and ribbon
+filters stay within 9\% to 23\% of the minimum $\log_2(1/\varepsilon)$ bits per key.
+
+\paragraph*{Case 5: the library cuckoo filter and its memory.}
+The FPR and query time of FF Cuckoo are better than those of our cuckoo filter, but at a
+different memory. The library rounds the number of buckets up to a power of two and doubles
+it again if the load would be above 0.94. At one million keys and 8-bit fingerprints this
+gives 16.78 bits per key instead of 8.51 (the table is 48\% full), 25.17 instead of 12.77 at
+12 bits and 33.55 instead of 17.02 at 16 bits. The memory depends on $n$: at 100\,000 and
+200\,000 keys the library uses 10.49 bits per key, at 500\,000 and above 16.78. Its FPR at one
+million keys (1.49\% at 8 bits) is therefore below ours (2.92\%) only because it has twice the
+memory, and comparing at 8 bits would be unfair. We compare by bits per key (\cref{fig:fpr,fig:queryall})
+and warn that a ``same fingerprint size'' comparison with this library can mislead.
+
+\section{Conclusion and Limitations}
+
+\paragraph*{Answer to the research question.}
+At equal memory, our optimised cuckoo filter answers queries faster than our optimised Bloom
+filter for negative queries (2.0 to 3.4 times, $p=0.002$) and, from 12 bits, for positive
+queries; Bloom builds faster at up to 12 bits per key; the FPR favours Bloom at 8.5 bits per
+key and cuckoo from 12.8 bits. As the number of keys grows from $10^5$ to $2\cdot 10^6$, the
+differences stay, but Bloom-fast build time grows faster than linear when the filter exceeds
+the L2 cache. Basic implementations give a different ranking for negative queries at 12 bits,
+which shows that bucket access and division matter as much as the choice of filter. Static xor and
+ribbon filters give a much lower FPR for the same memory, if the key set is known in advance.
+
+\paragraph*{Limitations.}
+\emph{Hardware:} one laptop with a hybrid CPU, no pinned threads, no fixed frequency; one
+early Ribbon run gave implausibly slow results (probably power throttling) and was repeated; the URL runs show a
+larger spread than the random ones (median range of the negative query times 22\% against 11\% of the median). We have no
+hardware counters, so the explanations in \cref{sec:analysis} are hypotheses.
+\emph{Sizes:} at most two million keys, so every filter fits in the L3 cache; filters in
+DRAM may behave differently. \emph{Data:} URL strings are hashed to 64 bits outside the
+timed region, so the URL structure is not tested; the datasets behave almost alike.
+\emph{Queries:} we time all-positive and all-negative batches, not mixtures.
+\emph{Statistics:} the 10 instances of a test are not independent (two datasets, sizes
+of the same family), so the $p$-values are indicative. The FPR at 16 bits is estimated from
+few events (for $10^5$ negatives only about 10 false positives), so single values are noisy.
+\emph{Baselines:} the library Bloom filter uses whole bits per key, FF Xor has no 12-bit
+version, and we do not include the SIMD blocked Bloom filter of FastFilter, which is
+likely faster than the Bloom filters we compare with~\cite{putze2009,lang2019}.
+\emph{Tuning:} we tuned load factor, kicks and $k$; the hash function was fixed.
+
+\section*{Author Contributions}
+Ahmed Mohamed Salah Saad Abdelkader El-Khamy implemented the Bloom filters. Mahmoud Fouad
+Abdelmawla Mohamed Sayed Ahmed led the project and built the benchmark harness, and wrote the
+paper. Mahmoud Fayez Mahmoud Abdou Mohamed Khadr implemented the cuckoo filters. Mahmoud
+Mohamed Abou El-Hamoul Abdel Aziz wrote the correctness tests and integrated the library
+baselines. Amr Ayman Mohamed Hosny Ibrahim El-Hanafy built the data pipeline (Tranco and
+synthetic keys). Fawzy El-Sayed Abdelkarim Khattab Omar El-Gamal ran the experiments and
+produced the charts and statistics.
+
+\section*{AI Usage}
+We used an AI assistant (Claude, Anthropic) for coding help (the benchmark harness, tests,
+scripts and the code layout), for debugging, for reviewing our methodology against the course
+requirements, and for improving the English of this paper. All numbers come from experiments
+that we ran ourselves on our machine, and the AI code passed the same correctness tests
+before it was timed. We checked that every reference exists.
+
+\begin{thebibliography}{99}
+
+\bibitem{bloom1970}
+B.~H. Bloom.
+\newblock Space/time trade-offs in hash coding with allowable errors.
+\newblock \emph{Communications of the ACM}, 13(7):422--426, 1970.
+
+\bibitem{broder2004}
+A.~Broder and M.~Mitzenmacher.
+\newblock Network applications of Bloom filters: A survey.
+\newblock \emph{Internet Mathematics}, 1(4):485--509, 2004.
+
+\bibitem{fan2014}
+B.~Fan, D.~G. Andersen, M.~Kaminsky, and M.~D. Mitzenmacher.
+\newblock Cuckoo filter: Practically better than Bloom.
+\newblock In \emph{Proceedings of ACM CoNEXT}, pages 75--88, 2014.
+
+\bibitem{graf2020}
+T.~M. Graf and D.~Lemire.
+\newblock Xor filters: Faster and smaller than Bloom and cuckoo filters.
+\newblock \emph{ACM Journal of Experimental Algorithmics}, 25, 2020.
+
+\bibitem{graf2022}
+T.~M. Graf and D.~Lemire.
+\newblock Binary fuse filters: Fast and smaller than xor filters.
+\newblock \emph{ACM Journal of Experimental Algorithmics}, 27, 2022.
+
+\bibitem{dillinger2021}
+P.~C. Dillinger and S.~Walzer.
+\newblock Ribbon filter: Practically smaller than Bloom and Xor.
+\newblock arXiv:2103.02515, 2021.
+
+\bibitem{kirsch2008}
+A.~Kirsch and M.~Mitzenmacher.
+\newblock Less hashing, same performance: Building a better Bloom filter.
+\newblock \emph{Random Structures \& Algorithms}, 33(2):187--218, 2008.
+
+\bibitem{putze2009}
+F.~Putze, P.~Sanders, and J.~Singler.
+\newblock Cache-, hash-, and space-efficient Bloom filters.
+\newblock \emph{ACM Journal of Experimental Algorithmics}, 14, 2009.
+
+\bibitem{lang2019}
+H.~Lang, T.~Neumann, A.~Kemper, and P.~Boncz.
+\newblock Performance-optimal filtering: Bloom overtakes cuckoo at high throughput.
+\newblock \emph{Proceedings of the VLDB Endowment}, 12(5):502--515, 2019.
+
+\bibitem{pagh2004}
+R.~Pagh and F.~F. Rodler.
+\newblock Cuckoo hashing.
+\newblock \emph{Journal of Algorithms}, 51(2):122--144, 2004.
+
+\bibitem{breslow2018}
+A.~D. Breslow and N.~S. Jayasena.
+\newblock Morton filters: Faster, space-efficient cuckoo filters via biasing, compression,
+and decoupled logical sparsity.
+\newblock \emph{Proceedings of the VLDB Endowment}, 11(9):1041--1055, 2018.
+
+\bibitem{pochat2019}
+V.~Le Pochat, T.~Van Goethem, S.~Tajalizadehkhoob, M.~Korczy{\'n}ski, and W.~Joosen.
+\newblock Tranco: A research-oriented top sites ranking hardened against manipulation.
+\newblock In \emph{Proceedings of NDSS}, 2019.
+
+\bibitem{wilcoxon1945}
+F.~Wilcoxon.
+\newblock Individual comparisons by ranking methods.
+\newblock \emph{Biometrics Bulletin}, 1(6):80--83, 1945.
+
+\end{thebibliography}
+
+\appendix
+
+\section{Results for URL keys}\label{app:urls}
+
+\begin{table}[ht]
+\centering\footnotesize
+\resizebox{\textwidth}{!}{\input{tables/main_urls}}
+\caption{Results at one million URL keys, same layout as \cref{tab:main}.}
+\end{table}
+
+\section{All instances for the two optimised filters}
+
+{\footnotesize\setlength{\tabcolsep}{3pt}
+\input{tables/full}
+}
+
+\end{document}

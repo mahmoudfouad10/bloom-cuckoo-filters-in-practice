@@ -1,0 +1,25 @@
+\begin{tabular}{llrrrrr}
+\toprule
+Setting & Filter & bits/key & FPR (\%) & Build (ms) & Pos.\ (ns) & Neg.\ (ns) \\
+\midrule
+8-bit & Bloom-fast & \textbf{8.51} & 1.680 & \textbf{6.6} {\scriptsize (6.4--7.2)} & 6.8 {\scriptsize (6.7--7.3)} & 15.3 {\scriptsize (15.0--15.5)} \\
+ & Cuckoo-fast & \textbf{8.51} & 2.923$^\dagger$ & 28.1 {\scriptsize (27.4--28.9)}$^\dagger$ & 8.7 {\scriptsize (8.5--8.7)}$^\dagger$ & \textbf{4.9} {\scriptsize (4.8--5.0)}$^\dagger$ \\
+ & FF Bloom & 9.00 & 1.331 & 7.7 {\scriptsize (6.9--11.7)} & \textbf{5.4} {\scriptsize (5.2--7.7)} & 20.8 {\scriptsize (16.6--22.4)} \\
+ & FF Cuckoo & 16.78 & 1.493 & 15.8 {\scriptsize (15.1--17.1)} & 6.7 {\scriptsize (6.2--10.0)} & 8.8 {\scriptsize (6.6--10.8)} \\
+ & FF Xor & 9.84 & \textbf{0.390} & 113.3 {\scriptsize (111.6--116.9)} & 5.9 {\scriptsize (4.7--6.6)} & 5.4 {\scriptsize (5.1--7.6)} \\
+ & FF Ribbon & 8.75 & 0.398 & 44.6 {\scriptsize (41.6--55.9)} & 13.5 {\scriptsize (13.3--15.8)} & 21.4 {\scriptsize (20.1--21.8)} \\
+\midrule
+12-bit & Bloom-fast & \textbf{12.77} & 0.218 & 24.6 {\scriptsize (23.7--25.4)} & 10.8 {\scriptsize (10.6--11.5)} & 16.8 {\scriptsize (16.6--17.2)} \\
+ & Cuckoo-fast & \textbf{12.77} & 0.182$^\dagger$ & 36.6 {\scriptsize (35.9--38.4)}$^\dagger$ & \textbf{9.7} {\scriptsize (9.4--10.0)}$^\dagger$ & \textbf{5.7} {\scriptsize (5.4--5.9)}$^\dagger$ \\
+ & FF Bloom & 13.00 & 0.198 & 23.7 {\scriptsize (21.5--26.9)} & 14.2 {\scriptsize (12.7--14.9)} & 24.0 {\scriptsize (20.3--24.5)} \\
+ & FF Cuckoo & 25.17 & 0.093 & \textbf{23.1} {\scriptsize (20.2--25.5)} & 11.6 {\scriptsize (9.1--12.9)} & 9.9 {\scriptsize (7.8--12.5)} \\
+ & FF Ribbon & 13.31 & \textbf{0.024} & 45.0 {\scriptsize (42.7--50.0)} & 21.6 {\scriptsize (20.9--23.3)} & 23.0 {\scriptsize (22.3--23.3)} \\
+\midrule
+16-bit & Bloom-fast & 17.02 & 0.028 & 42.5 {\scriptsize (41.4--42.6)} & 14.8 {\scriptsize (14.3--17.1)} & 17.7 {\scriptsize (17.3--18.0)} \\
+ & Cuckoo-fast & 17.02 & 0.011$^\dagger$ & 34.0 {\scriptsize (33.0--36.3)} & 10.0 {\scriptsize (9.9--11.2)}$^\dagger$ & \textbf{6.0} {\scriptsize (5.7--7.8)}$^\dagger$ \\
+ & FF Bloom & \textbf{17.00} & 0.028 & 36.3 {\scriptsize (30.2--43.5)} & 19.3 {\scriptsize (17.6--21.6)} & 24.3 {\scriptsize (20.6--26.4)} \\
+ & FF Cuckoo & 33.55 & 0.006 & \textbf{19.0} {\scriptsize (17.4--23.4)} & 11.9 {\scriptsize (10.4--14.1)} & 12.8 {\scriptsize (11.3--13.1)} \\
+ & FF Xor & 19.68 & \textbf{0.002} & 116.0 {\scriptsize (112.7--119.6)} & \textbf{8.8} {\scriptsize (8.5--10.5)} & 9.2 {\scriptsize (7.5--9.7)} \\
+ & FF Ribbon & 18.00 & \textbf{0.002} & 48.2 {\scriptsize (44.0--53.9)} & 26.1 {\scriptsize (24.1--28.1)} & 23.2 {\scriptsize (22.8--24.0)} \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,15 @@
+\begin{tabular}{llccc}
+\toprule
+Comparison & Metric & 8-bit & 12-bit & 16-bit \\
+\midrule
+basic & Build time & B (0.002) & B (0.002) & B (0.027) \\
+ & Positive query & B (0.002) & B (0.002) & C (0.002) \\
+ & Negative query & C (0.002) & B (0.002) & C (0.004) \\
+ & FPR & B (0.002) & C (0.002) & C (0.002) \\
+\midrule
+fast & Build time & B (0.002) & B (0.002) & n.s. \\
+ & Positive query & B (0.004) & C (0.049) & C (0.002) \\
+ & Negative query & C (0.002) & C (0.002) & C (0.002) \\
+ & FPR & B (0.002) & C (0.002) & C (0.002) \\
+\bottomrule
+\end{tabular}
