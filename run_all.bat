@@ -10,6 +10,7 @@ for %%t in (test_keys test_bloom test_cuckoo test_fast test_urls test_libs) do (
     bin\%%t.exe || exit /b 1
 )
 
+bin\tune.exe || exit /b 1
 bin\benchmark_fast.exe || exit /b 1
 bin\benchmark_libs.exe || exit /b 1
 bin\benchmark_ribbon.exe || exit /b 1

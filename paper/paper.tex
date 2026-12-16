@@ -30,21 +30,19 @@
 \maketitle
 
 \begin{abstract}
-Bloom and cuckoo filters answer approximate membership queries, reporting a key as definitely
-absent or possibly present. We study how the two compare in memory, false positive rate,
-query time and build time as the number of keys grows from 100\,000 to 2\,000\,000. We
-implement both in C++, each in a basic and an optimised version, and compare them at equal
-memory (8.5, 12.8 and 17 bits per key) on random 64-bit keys and Tranco URL hashes, with the
-Bloom, cuckoo, xor and ribbon filters of FastFilter as baselines.
+Bloom and cuckoo filters answer approximate membership queries as definitely absent or
+possibly present. We compare their memory, false positive rate, query time and build time
+for 100\,000 to 2\,000\,000 keys. We implement basic and optimised C++ versions of both
+filters and test them at equal memory (8.5, 12.8 and 17 bits per key) on random 64-bit
+keys and Tranco URL hashes, alongside FastFilter's Bloom, cuckoo, xor and ribbon baselines.
 
-Our results show that implementation choices matter as much as the data structure. Across
-all 30 instances, our optimised cuckoo filter answers negative queries 2.0 to 3.4 times
-faster than our optimised Bloom filter (Wilcoxon $p=0.002$ at each memory setting), whereas
-with basic implementations Bloom is faster at 12 bits per key. False positive rates reverse
-with memory: Bloom is lower at 8.5 bits per key (1.68\% vs.\ 2.92\%), while cuckoo is lower
-from 12.8 bits. Bloom builds faster at 8 and 12 bits, but not at 16. Static xor and ribbon
-filters achieve a roughly four times lower false positive rate than Bloom around 9 bits per
-key.
+Implementation choices matter as much as the data structure. Across all 30 instances,
+optimised cuckoo answers negative queries 2.0--3.4$\times$ faster than optimised Bloom
+($p=0.002$ at each setting), whereas basic Bloom is faster at 12 bits per key. False
+positive rates reverse with memory: Bloom is lower at 8.5 bits per key (1.68\% vs.\ 2.92\%),
+while cuckoo is lower from 12.8 bits. Bloom builds faster at 8 and 12 bits, but not at 16.
+Around 9 bits per key, static xor and ribbon filters achieve roughly 4$\times$ lower false
+positive rates than Bloom.
 \end{abstract}
 
 \section{Introduction}
@@ -245,7 +243,9 @@ efficiency cores, 1.25\,MB L2 per performance core, 12\,MB shared L3, up to
 4.4\,GHz), 15.7\,GB RAM, Windows 11, g++ 10.3.0 (TDM-GCC) with
 \texttt{-std=c++17 -O3 -march=native}. We did not pin threads or fix the clock frequency. The
 largest filter (2\,million keys, 17 bits per key) is 4.3\,MB and fits in the L3 cache. Time
-for key generation and input parsing is not measured.
+for key generation and input parsing is not measured. All code, data and scripts to
+regenerate every table and plot are available at
+\url{https://github.com/mahmoudfouad10/bloom-cuckoo-filters-in-practice}.
 
 \paragraph*{Correctness.}
 Before timing, every filter passes unit tests. Each inserted key must be reported
@@ -418,7 +418,7 @@ key than requested because of the way the library sizes its table.}
 
 \section{Analysis}\label{sec:analysis}
 
-We explain the results with four concrete cases. We had no access to hardware performance
+We explain the results with five concrete cases. We had no access to hardware performance
 counters on our platform, so explanations that involve branch prediction and caches are
 hypotheses that fit the measurements, not measured causes.
 
