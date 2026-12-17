@@ -13,7 +13,6 @@
 \title{Bloom and Cuckoo Filters in Practice: How Much Does the Implementation Matter?}
 \titlerunning{Bloom and Cuckoo Filters in Practice}
 
-% confirm names, order and the final team size with the instructor (the course says 5 members, the proposal lists 6)
 \author{Ahmed Mohamed Salah Saad Abdelkader El-Khamy}{Kafr El-Sheikh University, Egypt}{}{}{}
 \author{Mahmoud Fouad Abdelmawla Mohamed Sayed Ahmed}{Kafr El-Sheikh University, Egypt}{}{}{}
 \author{Mahmoud Fayez Mahmoud Abdou Mohamed Khadr}{Kafr El-Sheikh University, Egypt}{}{}{}
@@ -357,7 +356,7 @@ We discuss both effects in \cref{sec:analysis}.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.92\linewidth]{scaling_build.pdf}
+\includegraphics[width=0.90\linewidth]{scaling_build.pdf}
 \caption{Build time against the number of keys (12-bit setting, median of five runs). The dashed line is the
 linear growth $O(n)$ through the first point.}
 \label{fig:build}
@@ -365,7 +364,7 @@ linear growth $O(n)$ through the first point.}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.92\linewidth]{scaling_query.pdf}
+\includegraphics[width=0.90\linewidth]{scaling_query.pdf}
 \caption{Negative query time against the number of keys (12-bit setting). The dashed line is constant time.}
 \label{fig:query}
 \end{figure}
@@ -403,14 +402,14 @@ FF Ribbon queries are slower than those of Bloom-fast (21 against 15\,ns).
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.92\linewidth]{fpr_all.pdf}
+\includegraphics[width=0.90\linewidth]{fpr_all.pdf}
 \caption{False positive rate against memory at one million keys. Lower is better.}
 \label{fig:fpr}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.92\linewidth]{query_all.pdf}
+\includegraphics[width=0.90\linewidth]{query_all.pdf}
 \caption{Negative query time against memory at one million keys. FF Cuckoo uses more bits per
 key than requested because of the way the library sizes its table.}
 \label{fig:queryall}
@@ -482,6 +481,14 @@ about 0.4\%. Fan et al.\ report that cuckoo filters use less space for $\varepsi
 break-even is lower, probably because we do not implement semi-sorted buckets, which
 reduce the overhead from 3 to 2 bits per key~\cite{graf2020}. Static filters avoid the problem: xor and ribbon
 filters stay within 9\% to 23\% of the minimum $\log_2(1/\varepsilon)$ bits per key.
+Compared with Graf and Lemire's 10\,million-key results~\cite{graf2020}, Cuckoo-fast matches
+their Cuckoo12 (0.182\% vs.\ 0.183\% FPR at 12.8\,bits/key) and Cuckoo16 (0.011\% vs.\ 0.012\%
+at 17.0\,bits/key), and FF Xor matches Xor8 (0.390\% vs.\ 0.389\% at 9.8\,bits/key) and Xor16
+(0.002\% at 19.7\,bits/key), due to identical bucket loads and $1.23n$-slot sizing. By
+contrast, their semi-sorted cuckoo halves the FPR to 0.092\% at 12.8\,bits/key via a 13-bit
+fingerprint, while their Bloom12 and Bloom16 have higher FPRs than Bloom-fast (0.313\%
+vs.\ 0.218\% and 0.046\% vs.\ 0.028\%) because they use 12.0 and 16.0\,bits/key rather than
+our 12.77 and 17.02\,bits/key.
 
 \paragraph*{Case 5: the library cuckoo filter and its memory.}
 The FPR and query time of FF Cuckoo are better than those of our cuckoo filter, but at a
